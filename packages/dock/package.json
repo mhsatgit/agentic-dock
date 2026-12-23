@@ -1,0 +1,40 @@
+{
+  "name": "@agentic-web/dock",
+  "version": "0.1.0-alpha.0",
+  "description": "Reusable, framework-agnostic browser multi-agent runtime and Web Components for Open Agentic Web (MVP 0.3).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/agentic-dock.js",
+  "module": "./dist/agentic-dock.js",
+  "types": "./dist/agentic-dock.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/agentic-dock.d.ts",
+      "import": "./dist/agentic-dock.js",
+      "default": "./dist/agentic-dock.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vite-plugin-dts": "4.5.4"
+  }
+}

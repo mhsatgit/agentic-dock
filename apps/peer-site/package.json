@@ -1,0 +1,19 @@
+{
+  "name": "@agentic-web/peer-site",
+  "private": true,
+  "version": "0.1.0-alpha.0",
+  "description": "TemplateCraft Peer — independent cross-origin agentic website fixture (zero runtime coupling to @agentic-web/dock).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "paths": {
+      "@agentic-web/dock": ["../../packages/dock/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}

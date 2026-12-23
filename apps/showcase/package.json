@@ -1,0 +1,23 @@
+{
+  "name": "@agentic-web/showcase",
+  "private": true,
+  "version": "0.1.0-alpha.0",
+  "description": "AgenticDock Studio — developer showcase application for @agentic-web/dock.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@agentic-web/dock": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
