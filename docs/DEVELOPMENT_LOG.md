@@ -99,3 +99,74 @@ Everything needed to implement Day 2 (`ManifestLoader`, `LinksResolver`, `HoconP
 - Verified protocol schema contract in [protocol-schemas.md](architecture/protocol-schemas.md).
 - Strict TypeScript 5, ESLint, and Vite `.d.ts` library build pipeline verified end-to-end.
 - Zero runtime clutter or legacy workarounds to unwind.
+
+
+---
+
+## Day 2 — Manifest, Links, Parsing & Validation
+
+### 1. Summary of Completed Work
+
+- Configured Vitest + V8 coverage across the `pnpm` workspace (`vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`), updating `package.json`, `packages/dock/package.json`, `packages/dock/tsconfig.json`, and creating `packages/dock/vitest.config.ts`.
+- Implemented bounded browser-first shared primitives (`packages/dock/src/core/diagnostics.ts`, `shared/safe-object.ts`, `shared/url-utils.ts`, `shared/safe-fetch.ts`).
+- Implemented Open Agentic Web MVP 0.3 `ManifestLoader` and exact `resolveNetwork()` (`packages/dock/src/core/manifest/`).
+- Implemented `LinksResolver`, `BrowserStorageAdapter`, `InMemoryStorageAdapter`, and strict peer URL validation (`packages/dock/src/core/links/`).
+- Implemented CSP-safe `parseJson()` and restricted data-only `parseHocon()` (`packages/dock/src/core/parser/`) plus grammar spec in [hocon-subset.md](architecture/hocon-subset.md).
+- Implemented `resolveCommondefs()`, `NeuroSanLinter`, and `NetworkValidator` (`packages/dock/src/core/validation/`) strictly separated from Site Action validation.
+- Wired public exports in `packages/dock/src/core/index.ts`, `packages/dock/src/index.ts` (preserving `getDockFoundationInfo()`), and end-to-end `loadAndValidateNetwork()` in `packages/dock/src/core/pipeline.ts`.
+- Added 6 automated Vitest test suites (33 tests) covering manifest loading, links resolution, JSON/HOCON parsing, Neuro SAN linting, network validation, end-to-end pipeline flows, and security edge cases.
+- Updated [system-architecture.md](architecture/system-architecture.md) and root `README.md`.
+
+---
+
+### 2. Modules & Public APIs Created
+
+- **Shared (`src/core/` & `src/core/shared/`):** `createDiagnostic`, `summarizeDiagnostics`, `DockDiagnostic`, `ValidationResult`, `validateHttpUrl`, `deriveSiteBase`, `resolveResourceUrl`, `safeFetchText`, `isPlainObject`, `isUnsafeObjectKey`, `safeDefineProperty`, `deepCloneSafe`, `safeDeepMerge`.
+- **Manifest (`src/core/manifest/`):** `ManifestLoader`, `loadManifest()`, `resolveNetwork()`, `DEFAULT_MAX_MANIFEST_NETWORKS` (`20`), and MVP 0.3 manifest types.
+- **Links (`src/core/links/`):** `LinksResolver`, `loadLinks()`, `validatePeerTargetUrl()`, `buildLinkStorageKey()`, `StorageAdapter`, `BrowserStorageAdapter`, `InMemoryStorageAdapter`.
+- **Parsers (`src/core/parser/`):** `parseJson()`, `parseHocon()` with depth/byte/container bounds and 1-based line/column diagnostics.
+- **Validation (`src/core/validation/`):** `resolveCommondefs()`, `NeuroSanLinter`, `lintNeuroSanSchema()`, `lintNetworkSchemas()`, `NetworkValidator`, `validateNetwork()`.
+- **Pipeline (`src/core/pipeline.ts`):** `loadAndValidateNetwork()`.
+
+---
+
+### 3. Dependencies Added
+
+- Added exact devDependencies to `packages/dock/package.json` (`pnpm-lock.yaml` updated cleanly):
+  - `vitest`: `5.1.2` (compatible with Vite `7.3.8`)
+  - `@vitest/coverage-v8`: `5.1.2`
+- Runtime dependencies of `@agentic-web/dock` remain unchanged (`lit`: `3.3.3` only; zero Node dependencies).
+
+---
+
+### 4. Protocol & Architecture Decisions
+
+- **Subpath-Safe Base Resolution:** Leading `/` in `agent-manifest.json` resource paths (e.g., `/harbor_tours.network.json`) resolves relative to the manifest's `siteBaseUrl` (preserving subpath deployments) and rejects `..` traversal above the site base, matching `nsdeploy` reference behavior without silent domain-root hijacking.
+- **Override Precedence in `LinksResolver`:** Enforced strict resolution order `caller localStorage override > published links.json > inline network.links > unresolved slot` without mutating the frozen published `LinksDocument`.
+- **CORS & HTTP Defaults:** Loopback HTTP (`localhost`, `127.0.0.1`, `[::1]`) is permitted by default for local dual-origin testing; non-loopback `http://` URLs and cross-origin HTTP redirects are blocked by default unless explicitly opted in.
+- **HOCON Parser Loop-Safety & Grammar:** Replaced regex/line-scanner ambiguity with a single-pass tokenizer tracking exact 1-based `line`/`column` locations, fixing bracket mismatch stalls (`}` closing `[`) and rejecting `include`, `${...}`, `${?...}`, `+=`, and value concatenation.
+- **Commondefs & JSON Examples Compatibility:** `commondefs` placeholder matching targets pure identifier braces (`\{([A-Za-z_][A-Za-z0-9_.-]*)\}`) so literal JSON snippets embedded inside LLM prompt strings (e.g., `{"ok": true}`) do not trigger false placeholder errors.
+
+---
+
+### 5. Security Considerations Verified
+
+- **Strict CSP Safety:** Zero `eval()`, `new Function()`, string timers, or script injection; enforced both by manual audit and workspace ESLint rules (`no-eval`, `no-implied-eval`, `no-new-func`, `no-script-url`).
+- **Prototype Pollution Guards:** `parseJson()`, `parseHocon()`, `loadManifest()`, `loadLinks()`, `resolveCommondefs()`, and `safeDeepMerge()` reject/skip `__proto__`, `constructor`, and `prototype` keys and assign properties using `Object.defineProperty`.
+- **Bounded Resources:** Enforced UTF-8 payload size caps (`maxBytes`), container depth caps (`maxDepth`), array/key caps, request `AbortSignal` support, and streaming `Response.body` cancellation on oversized downloads or disallowed redirects.
+- **Browser Purity & Zero Side Effects:** Importing `@agentic-web/dock` performs zero automatic `fetch` calls and zero automatic `localStorage` access; zero `node:*` imports exist under `packages/dock/src/`.
+
+---
+
+### 6. Known Limitations & Deferred Work
+
+- **Runtime Execution Not Implemented Yet:** Agent execution loops, tool invocation, `sly_data` runtime filtering, origin consent prompts, cross-origin bridges, Site Action execution, MCP/WebMCP clients, inference adapters (Otari, BYOK, WebGPU), CRUSE UI rendering, `<agentic-dock>` / `<agentic-slot>`, and Trust X-Ray remain deferred to Days 3–8.
+- **Line/Column Localization Fallback Scope in `parseJson`:** When JS engines (such as V8 in Node 24) omit byte offset from JSON `SyntaxError.message`, a deterministic JSON lexical scanner locates the error line and column.
+- **Coverage Gaps:** Optional error paths for `BrowserStorageAdapter` missing global `localStorage` and certain non-error warning branches remain candidates for additional branch tests in Day 3+.
+
+---
+
+### 7. Day 3 Readiness
+
+Day 2 established the validated static loading foundation required by Day 3's execution engine:
+- `loadAndValidateNetwork()` produces verified `ValidatedNetworkPayload` objects with resolved `commondefs`, typed tool classifications (`llm_agent`, `coded_tool`, `toolbox`), verified `front_man`, validated `function.parameters` / `sly_data_schema`, and structured `allow.* .sly_data` rules ready for the Day 3 execution loop and `sly_data` runtime firewall.

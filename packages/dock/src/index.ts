@@ -32,3 +32,5 @@ export function getDockFoundationInfo(): DockFoundationInfo {
     strictCspSafe: true,
   };
 }
+
+export * from "./core/index.js";

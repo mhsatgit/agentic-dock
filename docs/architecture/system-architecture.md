@@ -136,17 +136,32 @@ flowchart TB
 
 ---
 
-## 5. Planned Module Layout Inside `packages/dock` (Days 2–7 Reference)
+## 5. Module Layout Inside `packages/dock`
 
-When implemented in Days 2–7, `packages/dock/src/` will organize cleanly into:
-- **`src/core/`** (framework-agnostic, zero Lit imports):
-  - `manifest/` — `agent-manifest.json` parser & resolver, `links.json` + caller `localStorage` override resolver.
-  - `validation/` — Data-only HOCON subset parser + Neuro SAN schema linter + graph validator.
-  - `engine/` — Multi-agent execution loop, `DeadlineClock`, budget tracking (`maxDepth`, `maxRemoteCalls`, `maxCallsPerPeer`, `maxAgentCalls`), parallel tool dispatch.
-  - `security/` — `sly_data` boundary firewall, `OriginConsentManager`, BYOK origin guard, SRI/CSP sandbox worker controller.
-  - `inference/` — Unified `LlmProvider` interface with Otari (US/EU), OpenAI-compatible BYOK, and WebGPU adapters.
-  - `capabilities/` — MCP (`2025-06-18`) client, WebMCP adapter, Site Action registry, `nsdeploy-actions-v1` bridge client/host.
-  - `trace/` — Structured `TraceBus` events powering Trust X-Ray (`model_call`, `remote_fetch`, `remote_call`, `consent`, `sly_data_accepted`, `composition_limit`, `action_receipts`).
+### Currently Implemented (`src/core/` & `tests/`)
+
+- **`src/core/diagnostics.ts`** — Unified structured `DockDiagnostic` (`severity`, `code`, `message`, `path`, optional `line`/`column`/`suggestion`) and `ValidationResult` helpers.
+- **`src/core/shared/`** — Zero-dependency browser-safe infrastructure:
+  - `safe-object.ts` — Prototype-pollution guards (`__proto__`, `constructor`, `prototype`), `isPlainObject`, `safeDefineProperty`, `deepCloneSafe`, and depth-bounded `safeDeepMerge`.
+  - `url-utils.ts` — Safe HTTP(S) / loopback HTTP validation, credential stripping, subpath site-base derivation (`deriveSiteBase`), and reference leading-slash resource resolution (`resolveResourceUrl`) with traversal protection.
+  - `safe-fetch.ts` — Bounded `fetch` wrapper enforcing `AbortSignal`, timeout timers, streaming `maxBytes` caps, and default `same-origin` redirect checks.
+- **`src/core/manifest/`** (`manifest-types.ts`, `manifest-loader.ts`) — Fetches, parses, and validates `agent-manifest.json` (1..20 networks, unique identifiers, safe `hocon` URL resolution, optional fields preserved cleanly) plus exact case-sensitive `resolveNetwork` without implicit fallback to `networks[0]`.
+- **`src/core/links/`** (`links-types.ts`, `links-resolver.ts`) — Loads and validates `links.json` (`version: 1`), injects pluggable `StorageAdapter` (`BrowserStorageAdapter` and deterministic `InMemoryStorageAdapter`) scoped via `nsdeploy-link-v1::<base>::<networkName>::<reference>`, applies override -> published -> inline -> unresolved precedence, and validates peer URL targets offline without making network calls.
+- **`src/core/parser/`** (`json-parser.ts`, `hocon-parser.ts`) — Safe CSP-compliant JSON parser (with deterministic line/column error localization fallback) and restricted HOCON subset parser (documented in [hocon-subset.md](hocon-subset.md)), enforcing byte, depth, array, and object key limits while rejecting `include`, `${...}`, `${?...}`, `+=`, and concatenation.
+- **`src/core/validation/`** (`validation-types.ts`, `commondefs.ts`, `neuro-san-linter.ts`, `network-validator.ts`) — Cleanly separated schema vs network validation:
+  - `commondefs.ts` resolves `replacement_values` and `replacement_strings` with cycle detection, missing-definition checks, and substitution depth bounds.
+  - `NeuroSanLinter` validates `function.parameters`, `sly_data_schema`, and `sly_data_output_schema` across supported Neuro SAN types, recursive objects/arrays, `required` consistency, forbidden `parameters` nesting, reserved Pydantic field names, and unsupported composite keywords.
+  - `NetworkValidator` validates root structure, tool classification (`llm_agent`, `coded_tool`, `toolbox`), `front_man` binding, local/external/`action:`/`mcp:` references, delegation cycles, data-only purity, and `allow.* .sly_data` privacy configurations (with legacy `allow.sly_data` fallback).
+- **`src/core/pipeline.ts`** — High-level `loadAndValidateNetwork()` orchestrating manifest load -> network selection -> optional links load -> network fetch -> JSON/HOCON parse -> `commondefs` -> `NetworkValidator` + `NeuroSanLinter`.
+- **`packages/dock/vitest.config.ts` & `packages/dock/tests/`** — Vitest unit, integration, and security test suite covering all core loaders, parsers, validators, and end-to-end pipeline flows.
+
+### Upcoming Runtime & UI Modules
+
+- **`src/core/engine/`** — Multi-agent execution loop, `DeadlineClock`, budget tracking (`maxDepth`, `maxRemoteCalls`, `maxCallsPerPeer`, `maxAgentCalls`), parallel tool dispatch.
+- **`src/core/security/`** — `sly_data` boundary firewall, `OriginConsentManager`, BYOK origin guard, SRI/CSP sandbox worker controller.
+- **`src/core/inference/`** — Unified `LlmProvider` interface with Otari (US/EU), OpenAI-compatible BYOK, and WebGPU adapters.
+- **`src/core/capabilities/`** — MCP (`2025-06-18`) client, WebMCP adapter, Site Action registry, `nsdeploy-actions-v1` bridge client/host.
+- **`src/core/trace/`** — Structured `TraceBus` events powering Trust X-Ray (`model_call`, `remote_fetch`, `remote_call`, `consent`, `sly_data_accepted`, `composition_limit`, `action_receipts`).
 - **`src/ui/`** (Lit 3 Web Components + safe CRUSE DOM/SVG renderer):
   - `cruse/` — Safe `cruse-ui` / `render_cruse` parser, normalizer, and XSS-safe DOM/SVG renderer (`9` component kinds).
   - `components/` — `<agentic-dock>`, `<agentic-slot>`, consent dialog, action confirmation dialog, settings panel, Trust X-Ray drawer.

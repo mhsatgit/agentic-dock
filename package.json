@@ -14,7 +14,9 @@
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
-    "test": "node -e \"console.log('No unit tests implemented yet (Day 1 monorepo foundation).');\""
+    "test": "pnpm -r --if-present test",
+    "test:watch": "pnpm --filter @agentic-web/dock test:watch",
+    "test:coverage": "pnpm -r --if-present test:coverage"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
